@@ -101,8 +101,7 @@ tr:last-child td{border-bottom:0}
 .notes li{margin:4px 0}
 </style>
 <section class="band list" style="padding-top:8px"><div class="wrap">
-<h2>The red ones: sightings within 1,000 feet of a school</h2>
-<p class="sub">Check each date against the Vista Unified calendar before presenting. Weekday mornings around arrival time are the strongest cases.</p>
+<h2>Red Spots: sightings within 1,000 feet of a school</h2>
 <table class="stack"><thead><tr><th>Date</th><th>Time</th><th>What was reported</th><th>Nearest school</th><th>Distance</th><th>Source</th></tr></thead><tbody id="redrows"></tbody></table>
 <ul class="notes">
 <li>Colours: red = within 1,000 ft of a Vista Unified school (the distance used by school-zone laws), yellow = 1,000 ft to ½ mile, green = more than ½ mile.</li>
@@ -436,12 +435,13 @@ svg.addEventListener('keydown',e=>{const g=e.target.closest('.pin');if(g&&(e.key
 const pts=new Map();let moved=false,start=null,downKey=null;
 function zoomAt(f,px,py){const k=scale();const fx=v.cx+(px-W/2)/k,fy=v.cy+(py-H/2)/k;v.fw=Math.min(Math.max(v.fw/f,1500),90000);const k2=scale();v.cx=fx-(px-W/2)/k2;v.cy=fy-(py-H/2)/k2;draw()}
 fig.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomAt(e.deltaY<0?1.2:1/1.2,e.clientX-r.left,e.clientY-r.top)},{passive:false});
-svg.addEventListener('pointerdown',e=>{const pg=e.target.closest('.pin');downKey=pg&&pts.size===0?pg.dataset.k:null;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;start={v:{...v},pts:new Map([...pts].map(([k,q])=>[k,{...q}]))}});
+let raf=0;const redraw=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
+svg.addEventListener('pointerdown',e=>{if(e.isPrimary)pts.clear();const pg=e.target.closest('.pin');downKey=pg&&pts.size===0?pg.dataset.k:null;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});try{svg.setPointerCapture(e.pointerId)}catch(_){}moved=false;start={v:{...v},pts:new Map([...pts].map(([k,q])=>[k,{...q}]))}});
 svg.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const a=[...pts.values()],b=[...start.pts.values()];
- if(a.length===1&&b.length===1){const dx=a[0].x-b[0].x,dy=a[0].y-b[0].y;if(Math.hypot(dx,dy)>4&&!moved){moved=true;try{svg.setPointerCapture(e.pointerId)}catch(_){}}if(!moved)return;const k=W/start.v.fw;v.cx=start.v.cx-dx/k;v.cy=start.v.cy-dy/k;draw()}
- else if(a.length>=2&&b.length>=2){moved=true;downKey=null;const d0=Math.hypot(b[0].x-b[1].x,b[0].y-b[1].y),d1=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);const r=svg.getBoundingClientRect();v={...start.v};const k=W/v.fw;const m0={x:(b[0].x+b[1].x)/2-r.left,y:(b[0].y+b[1].y)/2-r.top},m1={x:(a[0].x+a[1].x)/2-r.left,y:(a[0].y+a[1].y)/2-r.top};const fx=v.cx+(m0.x-W/2)/k,fy=v.cy+(m0.y-H/2)/k;v.fw=Math.min(Math.max(v.fw*d0/d1,1500),90000);const k2=W/v.fw;v.cx=fx-(m1.x-W/2)/k2;v.cy=fy-(m1.y-H/2)/k2;draw()}});
+ if(a.length===1&&b.length===1){const dx=a[0].x-b[0].x,dy=a[0].y-b[0].y;if(Math.hypot(dx,dy)>4&&!moved)moved=true;if(!moved)return;const k=W/start.v.fw;v.cx=start.v.cx-dx/k;v.cy=start.v.cy-dy/k;redraw()}
+ else if(a.length>=2&&b.length>=2){moved=true;downKey=null;const d0=Math.hypot(b[0].x-b[1].x,b[0].y-b[1].y),d1=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);const r=svg.getBoundingClientRect();v={...start.v};const k=W/v.fw;const m0={x:(b[0].x+b[1].x)/2-r.left,y:(b[0].y+b[1].y)/2-r.top},m1={x:(a[0].x+a[1].x)/2-r.left,y:(a[0].y+a[1].y)/2-r.top};const fx=v.cx+(m0.x-W/2)/k,fy=v.cy+(m0.y-H/2)/k;v.fw=Math.min(Math.max(v.fw*d0/d1,1500),90000);const k2=W/v.fw;v.cx=fx-(m1.x-W/2)/k2;v.cy=fy-(m1.y-H/2)/k2;redraw()}});
 const up=e=>{if(e.type==='pointerup'&&!moved&&downKey&&pts.size===1){const k=downKey;downKey=null;pts.delete(e.pointerId);start={v:{...v},pts:new Map()};show(k);return}pts.delete(e.pointerId);start={v:{...v},pts:new Map([...pts].map(([k,q])=>[k,{...q}]))};setTimeout(()=>{if(!pts.size)moved=false},0)};
-svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);svg.addEventListener('lostpointercapture',e=>{if(pts.has(e.pointerId))up(e)});
 document.getElementById('zin').onclick=()=>zoomAt(1.5,W/2,H/2);
 document.getElementById('zout').onclick=()=>zoomAt(1/1.5,W/2,H/2);
 document.getElementById('zreset').onclick=()=>{v={...HOME};draw()};
